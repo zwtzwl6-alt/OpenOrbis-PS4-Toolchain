@@ -4,7 +4,7 @@
 #include <math.h>
 #include <string.h>
 // Gorillas Stage 1
-static int page=0,parentMode=0,subMode=0;static int setVal[4]={0,0,0,1};static bool prevCircle=false;static float prevLy=0; - (c) zom - zom.0783_48758
+static int page=0,parentMode=0,subMode=0;static int setVal[4]={0,0,0,1};static bool prevCircle=false;static float prevLy=0;
 struct ShaderBlob{char* ident;unsigned char hash[16];unsigned long long len;unsigned char* code;};
 extern "C" ShaderBlob scePrecompiledShaderEntries[];
 static ShaderBlob* findShader(const char*n){for(ShaderBlob*e=scePrecompiledShaderEntries;e&&e->ident;e++)if(!strcmp(e->ident,n))return e;return 0;}
