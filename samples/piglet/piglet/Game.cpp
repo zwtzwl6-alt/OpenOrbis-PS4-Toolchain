@@ -36,7 +36,7 @@ static void DrawBg(Game* g){
  glUseProgram(g->prog);glUniform1f(uOpacity,1.0f);
  glUniformMatrix4fv(uMV,1,GL_FALSE,identM);glUniformMatrix4fv(uProj,1,GL_FALSE,identM);glUniformMatrix4fv(uTexSpace,1,GL_FALSE,identM);
  glActiveTexture(GL_TEXTURE0);glUniform1i(uSampler,0);glBindTexture(GL_TEXTURE_2D,id);
- float verts[24]={-1,-1,0,1, 1,-1,1,1, 1,1,1,0, -1,-1,0,1, 1,1,1,0, -1,1,0,0};
+ float verts[24]={-1,-1,0,0, 1,-1,1,0, 1,1,1,1, -1,-1,0,0, 1,1,1,1, -1,1,0,1};
  glVertexAttribPointer(aVertex,4,GL_FLOAT,GL_FALSE,16,verts);glEnableVertexAttribArray(aVertex);
  glDrawArrays(GL_TRIANGLES,0,6);glDisableVertexAttribArray(aVertex);
 }
