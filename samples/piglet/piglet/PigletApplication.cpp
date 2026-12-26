@@ -2,6 +2,7 @@
 #include "Game.hpp"
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
+#include <orbis/Sysmodule.h>
 static Game g_game;
 static bool g_gameReady = false;
 static int g_pad = -1;
@@ -9,6 +10,8 @@ static void EnsurePad() {
     static bool tried = false;
     if (tried) return;
     tried = true;
+	sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE);
+sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_PAD);
     scePadInit();
     sceUserServiceInitialize(nullptr);
     int userId = 0;
@@ -668,7 +671,7 @@ sceKernelLoadStartModule((prefix + "libScePad.sprx").c_str(), 0, nullptr, 0, &ms
     bool PigletApplication::Logic() {
         // not much is happening here...
         // see Render() for more interesting stuff...
-		//EnsurePad();
+		EnsurePad();
 if (!g_gameReady) {
     g_game.Init(s_mywidth, s_myheight);
     g_gameReady = true;
