@@ -668,7 +668,7 @@ sceKernelLoadStartModule((prefix + "libScePad.sprx").c_str(), 0, nullptr, 0, &ms
     bool PigletApplication::Logic() {
         // not much is happening here...
         // see Render() for more interesting stuff...
-		EnsurePad();
+		//EnsurePad();
 if (!g_gameReady) {
     g_game.Init(s_mywidth, s_myheight);
     g_gameReady = true;
