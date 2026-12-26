@@ -12,6 +12,7 @@ static GLuint colorTex(Vec3 c){
  static struct{int r,g,b;GLuint id;} cache[128];static int n=0;
  int r=(int)(c.x*255),g=(int)(c.y*255),b=(int)(c.z*255);if(r<0)r=0;if(r>255)r=255;if(g<0)g=0;if(g>255)g=255;if(b<0)b=0;if(b>255)b=255;
  for(int i=0;i<n;i++)if(cache[i].r==r&&cache[i].g==g&&cache[i].b==b)return cache[i].id;
+ if(n>=128){int best=0,bd=1<<30;for(int i=0;i<n;i++){int d=(cache[i].r-r)*(cache[i].r-r)+(cache[i].g-g)*(cache[i].g-g)+(cache[i].b-b)*(cache[i].b-b);if(d<bd){bd=d;best=i;}}return cache[best].id;}
  unsigned char px[4]={(unsigned char)r,(unsigned char)g,(unsigned char)b,255};GLuint id=0;glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
@@ -63,7 +64,7 @@ void Game::Update(float dt,float lx,float ly,float rx,float ry,bool cross,bool c
   else if(cross&&!prevCross){
    if(page==0){parentMode=menuSel;menuSel=0;page=(parentMode==0||parentMode==3)?1:(parentMode==5?4:(parentMode==6?5:(parentMode==7?3:2)));}
    else if(page==1){if(menuSel==2)page=0;else{subMode=menuSel;page=2;}menuSel=0;}
-   else if(page==2){if(menuSel==0){screen=3;}else if(menuSel==1){page=(parentMode==0||parentMode==3)?1:0;menuSel=0;}}
+   else if(page==2){if(menuSel==0){pos={0,0,6};yaw=0;pitch=0.25f;vy=0;grounded=true;sitting=false;lying=false;screen=3;}else if(menuSel==1){page=(parentMode==0||parentMode==3)?1:0;menuSel=0;}}
    else if(page==3){if(menuSel==4){page=0;menuSel=0;}else setVal[menuSel]=(setVal[menuSel]+1)%2;}
    else if(menuSel==4){page=0;menuSel=0;}
   }
