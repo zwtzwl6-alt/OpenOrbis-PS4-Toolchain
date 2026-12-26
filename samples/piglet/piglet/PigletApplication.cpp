@@ -619,7 +619,7 @@ sceKernelLoadStartModule((prefix + "libScePad.sprx").c_str(), 0, nullptr, 0, &ms
         glUniformMatrix4fv(s_u_projectionMatrix, 1, GL_FALSE, &projection[0][0]);
         glUniformMatrix4fv(s_u_textureSpaceMatrix, 1, GL_FALSE, &texturespace[0][0]);
         glVertexAttribPointer(s_a_vertex, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), vertices);
-        glEnableVertexAttribArray(s_a_vertex);
+       glEnableVertexAttribArray(s_a_vertex);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, s_texture_id);
         glUniform1i(s_s_sampler, 0);
@@ -627,7 +627,7 @@ sceKernelLoadStartModule((prefix + "libScePad.sprx").c_str(), 0, nullptr, 0, &ms
     }
 
     void PigletApplication::doFrame() {
-        // center the KITTY
+       // center the KITTY
         float _catX{((float)s_mywidth)/2.f - ((float)s_cat_width) / 2.f};
         float _catY{((float)s_myheight)/2.f - ((float)s_cat_height) / 2.f};
 
@@ -690,7 +690,8 @@ g_game.Update(1.0f/60.0f,
     pad.buttons & ORBIS_PAD_BUTTON_CIRCLE,
     pad.buttons & ORBIS_PAD_BUTTON_SQUARE,
     pad.buttons & ORBIS_PAD_BUTTON_L1,
-    pad.buttons & ORBIS_PAD_BUTTON_OPTIONS);
+    pad.buttons & ORBIS_PAD_BUTTON_OPTIONS,
+	pad.buttons & ORBIS_PAD_BUTTON_R3);
 
         if (s_shouldquit) {
             std::cout << "Exit is requested, quitting..." << std::endl;
