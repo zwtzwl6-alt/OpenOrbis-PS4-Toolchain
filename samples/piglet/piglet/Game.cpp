@@ -12,6 +12,7 @@ static GLuint colorTex(Vec3 c){
  static struct{int r,g,b;GLuint id;} cache[128];static int n=0;
  int r=(int)(c.x*255),g=(int)(c.y*255),b=(int)(c.z*255);if(r<0)r=0;if(r>255)r=255;if(g<0)g=0;if(g>255)g=255;if(b<0)b=0;if(b>255)b=255;
  for(int i=0;i<n;i++)if(cache[i].r==r&&cache[i].g==g&&cache[i].b==b)return cache[i].id;
+ if(n>=128){int best=0,bd=1<<30;for(int i=0;i<n;i++){int d=(cache[i].r-r)*(cache[i].r-r)+(cache[i].g-g)*(cache[i].g-g)+(cache[i].b-b)*(cache[i].b-b);if(d<bd){bd=d;best=i;}}return cache[best].id;}
  unsigned char px[4]={(unsigned char)r,(unsigned char)g,(unsigned char)b,255};GLuint id=0;glGenTextures(1,&id);glBindTexture(GL_TEXTURE_2D,id);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
@@ -50,34 +51,36 @@ bool Game::Init(int w,int h){W=w;H=h;if(prog)return true;
  uTexSpace=glGetUniformLocation(prog,"u_textureSpaceMatrix");uSampler=glGetUniformLocation(prog,"s_sampler");
  uOpacity=glGetUniformLocation(prog,"u_opacity");aVertex=glGetAttribLocation(prog,"a_vertex");
  return aVertex>=0;}
-static int page=0,parentMode=0,subMode=0;static int setVal[4]={0,0,0,1};static bool prevCircle=false;static float prevLy=0;
+static int page=0,parentMode=0,subMode=0,mapSel=0;static float runBlend=0;static float prevLx=0;static int setVal[4]={0,0,0,1};static bool prevCircle=false;static float prevLy=0;
 void Game::Update(float dt,float lx,float ly,float rx,float ry,bool cross,bool circle,bool square,bool l1,bool startPressed){
  t+=dt;
  if(screen==0){if(t>1.2f||(cross&&!prevCross)){screen=2;t=0;}}
  else if(screen==1){if(t>2.0f||(cross&&!prevCross)){screen=2;t=0;}}
  else if(screen==2){
-  int count=page==0?8:(page==1?3:(page==2?2:5));
+  int count=page==0?8:(page==1?3:(page==2?2:(page==6?3:5)));
   if(ly>0.6f&&prevLy<=0.6f)menuSel=(menuSel+1)%count;
   if(ly<-0.6f&&prevLy>=-0.6f)menuSel=(menuSel+count-1)%count;
-  if(circle&&!prevCircle&&page>0){page=(page==2&&(parentMode==0||parentMode==3))?1:0;menuSel=0;}
+  if(page==6){if(lx>0.6f&&prevLx<=0.6f)menuSel=(menuSel+count-1)%count;if(lx<-0.6f&&prevLx>=-0.6f)menuSel=(menuSel+1)%count;}
+  if(circle&&!prevCircle&&page>0){page=(page==6)?2:((page==2&&(parentMode==0||parentMode==3))?1:0);menuSel=0;}
   else if(cross&&!prevCross){
    if(page==0){parentMode=menuSel;menuSel=0;page=(parentMode==0||parentMode==3)?1:(parentMode==5?4:(parentMode==6?5:(parentMode==7?3:2)));}
    else if(page==1){if(menuSel==2)page=0;else{subMode=menuSel;page=2;}menuSel=0;}
-   else if(page==2){if(menuSel==0){screen=3;}else if(menuSel==1){page=(parentMode==0||parentMode==3)?1:0;menuSel=0;}}
+   else if(page==2){if(menuSel==0){page=6;menuSel=mapSel;}else if(menuSel==1){page=(parentMode==0||parentMode==3)?1:0;menuSel=0;}}
+   else if(page==6){mapSel=menuSel;pos={0,0,10};yaw=0;pitch=0.18f;vy=0;grounded=true;sitting=false;lying=false;screen=3;}
    else if(page==3){if(menuSel==4){page=0;menuSel=0;}else setVal[menuSel]=(setVal[menuSel]+1)%2;}
    else if(menuSel==4){page=0;menuSel=0;}
   }
-  prevLy=ly;prevCircle=circle;
+  prevLy=ly;prevLx=lx;prevCircle=circle;
  } else {
-  yaw+=rx*2.2f*dt; pitch+=ry*1.6f*dt; if(pitch>1.2f)pitch=1.2f; if(pitch<-0.4f)pitch=-0.4f;
+  yaw+=rx*2.2f*dt; pitch+=ry*1.6f*dt; if(pitch>1.2f)pitch=1.2f; if(pitch<-0.1f)pitch=-0.1f;
   sitting=circle; lying=square;
-  float sp=l1?17.0f:4.5f; if(sitting||lying)sp=0;
+  bool wantRun=l1&&!sitting&&!lying;runBlend+= (wantRun?dt/1.2f:-dt/0.5f);if(runBlend>1)runBlend=1;if(runBlend<0)runBlend=0;float sp=6.0f+4.5f*runBlend; if(sitting||lying)sp=0;
   float s=sinf(yaw),c=cosf(yaw);
   float mx=(lx*c-ly*s), mz=(-lx*s-ly*c);
   float len=sqrtf(mx*mx+mz*mz); bool moving=len>0.15f;
   climbing=false;
   if(moving&&pos.z<=-1.2f&&mz<0&&pos.y<7.0f){climbing=true;pos.y+=3.0f*dt;walk+=dt*8;}
-  else if(moving){pos.x+=mx*sp*dt;pos.z+=mz*sp*dt;walk+=dt*(l1?17:9);}
+  else if(moving){pos.x+=mx*sp*dt;pos.z+=mz*sp*dt;walk+=dt*(10+7*runBlend);}
   if(pos.x>18)pos.x=18; if(pos.x<-18)pos.x=-18; if(pos.z>18)pos.z=18; if(pos.z<-1.2f&&pos.y<0.1f)pos.z=-1.2f;
   if(cross&&!prevCross&&grounded&&!sitting&&!lying){vy=7.5f;grounded=false;}
   if(!climbing){vy-=20*dt;pos.y+=vy*dt;if(pos.y<=0){pos.y=0;vy=0;grounded=true;}}
@@ -96,11 +99,11 @@ void Game::DrawBox(Vec3 ctr,Vec3 sz,Vec3 col,float rotY,float rotX){
  float data[36*6];
  for(int i=0;i<36;i++){data[i*6]=cube[i*3]*sz.x*0.5f;data[i*6+1]=cube[i*3+1]*sz.y*0.5f;data[i*6+2]=cube[i*3+2]*sz.z*0.5f;float shade=0.75f+0.25f*((i/6)%3)/2.0f;data[i*6+3]=col.x*shade;data[i*6+4]=col.y*shade;data[i*6+5]=col.z*shade;}
  float proj[16],view[16],model[16],tmp[16],mvp[16];ident(proj);ident(view);ident(model);
- float f=1.0f/tanf(0.6f),asp=(float)W/(float)H,n=0.1f,fa=200;
+ float f=1.0f/tanf(0.6f+(screen>=3?0.13f*runBlend:0)),asp=(float)W/(float)H,n=0.1f,fa=200;
  proj[0]=f/asp;proj[5]=f;proj[10]=(fa+n)/(n-fa);proj[11]=-1;proj[14]=2*fa*n/(n-fa);proj[15]=0;
  if(screen<3){view[14]=-10;}
  else{
-  float cx=pos.x-sinf(yaw)*cosf(pitch)*9,cy=pos.y+3+sinf(pitch)*9,cz=pos.z+cosf(yaw)*cosf(pitch)*9;
+  float cx=pos.x-sinf(yaw)*cosf(pitch)*10,cy=pos.y+3.2f+sinf(pitch)*10,cz=pos.z+cosf(yaw)*cosf(pitch)*10;if(cy<1.4f)cy=1.4f;
   Vec3 eye{cx,cy,cz},at{pos.x,pos.y+1.5f,pos.z};
   Vec3 fw{at.x-eye.x,at.y-eye.y,at.z-eye.z};float fl=sqrtf(fw.x*fw.x+fw.y*fw.y+fw.z*fw.z);fw.x/=fl;fw.y/=fl;fw.z/=fl;
   Vec3 rt{fw.z,0,-fw.x};float rl=sqrtf(rt.x*rt.x+rt.z*rt.z)+0.0001f;rt.x/=rl;rt.z/=rl;
@@ -123,16 +126,16 @@ void Game::DrawBox(Vec3 ctr,Vec3 sz,Vec3 col,float rotY,float rotX){
  glUniformMatrix4fv(uTexSpace,1,GL_FALSE,identM);
  glActiveTexture(GL_TEXTURE0);glUniform1i(uSampler,0);
  // draw cube faces back-to-front, CPU projected
- int order[6]={0,1,2,3,4,5};float fz[6];
- for(int f=0;f<6;f++){fz[f]=0;for(int k=0;k<6;k++){int i=f*6+k;float x=data[i*6],y=data[i*6+1],z=data[i*6+2];
+ int faces=(screen==2?1:6);int order[6]={0,1,2,3,4,5};float fz[6];
+ for(int f=0;f<faces;f++){fz[f]=0;for(int k=0;k<6;k++){int i=f*6+k;float x=data[i*6],y=data[i*6+1],z=data[i*6+2];
   float cw=mvp[3]*x+mvp[7]*y+mvp[11]*z+mvp[15];float cz=mvp[2]*x+mvp[6]*y+mvp[10]*z+mvp[14];fz[f]+=cw!=0?cz/cw:0;}}
- for(int a=0;a<6;a++)for(int b=a+1;b<6;b++)if(fz[order[b]]>fz[order[a]]){int t=order[a];order[a]=order[b];order[b]=t;}
- for(int fo=0;fo<6;fo++){int f=order[fo];float verts[24];
+ for(int a=0;a<faces;a++)for(int b=a+1;b<faces;b++)if(fz[order[b]]>fz[order[a]]){int t=order[a];order[a]=order[b];order[b]=t;}
+ for(int fo=0;fo<faces;fo++){int f=order[fo];float verts[24];
   for(int k=0;k<6;k++){int i=f*6+k;float x=data[i*6],y=data[i*6+1],z=data[i*6+2];
    float cw=mvp[3]*x+mvp[7]*y+mvp[11]*z+mvp[15];if(cw==0)cw=0.0001f;
    verts[k*4]=(mvp[0]*x+mvp[4]*y+mvp[8]*z+mvp[12])/cw;
    verts[k*4+1]=(mvp[1]*x+mvp[5]*y+mvp[9]*z+mvp[13])/cw;
-   verts[k*4+2]=0;verts[k*4+3]=0;}
+   verts[k*4+2]=(mvp[2]*x+mvp[6]*y+mvp[10]*z+mvp[14])/cw;verts[k*4+3]=0;}
   float shade=0.75f+0.25f*(f%3)/2.0f;
   glBindTexture(GL_TEXTURE_2D,colorTex({col.x*shade,col.y*shade,col.z*shade}));
   glVertexAttribPointer(aVertex,4,GL_FLOAT,GL_FALSE,16,verts);
@@ -143,17 +146,39 @@ void Game::DrawBox(Vec3 ctr,Vec3 sz,Vec3 col,float rotY,float rotX){
 }
 void Game::DrawTextBar(float y,float w,Vec3 col){DrawBox({0,y,0},{w,0.35f,0.1f},col);}
 void Game::DrawGorilla(Vec3 p,float sc,Vec3 col,bool moving){
- float sw=moving?sinf(walk)*0.7f:0;
- float base=p.y+(lying?0.45f:(sitting?0.7f:1.0f))*sc;
- float tilt=lying?1.35f:0;
- DrawBox({p.x,base,p.z},{1.1f*sc,1.2f*sc,0.8f*sc},col,yaw,tilt);
- DrawBox({p.x,base+0.95f*sc,p.z},{0.7f*sc,0.65f*sc,0.65f*sc},col,yaw,tilt);
- float s=sinf(yaw),c=cosf(yaw);Vec3 dark{col.x*0.55f,col.y*0.55f,col.z*0.7f};
- DrawBox({p.x-c*0.75f*sc,base,p.z+s*0.75f*sc},{0.35f*sc,1.15f*sc,0.35f*sc},dark,sw);
- DrawBox({p.x+c*0.75f*sc,base,p.z-s*0.75f*sc},{0.35f*sc,1.15f*sc,0.35f*sc},dark,-sw);
- if(!sitting&&!lying){
-  DrawBox({p.x-c*0.35f*sc,p.y+0.45f*sc,p.z+s*0.35f*sc},{0.4f*sc,0.9f*sc,0.4f*sc},dark,-sw);
-  DrawBox({p.x+c*0.35f*sc,p.y+0.45f*sc,p.z-s*0.35f*sc},{0.4f*sc,0.9f*sc,0.4f*sc},dark,sw);
+ float sw=moving?sinf(walk)*0.65f:0;
+ float bob=moving?fabsf(sinf(walk))*0.09f*sc:0;
+ float lean=moving?0.18f+0.22f*runBlend:0.08f;
+ float base=p.y+(lying?0.45f:(sitting?0.7f:1.02f))*sc+bob;
+ float tilt=lying?1.35f:lean;
+ float s=sinf(yaw),c=cosf(yaw);
+ Vec3 dark{col.x*0.5f,col.y*0.5f,col.z*0.65f};
+ Vec3 face{0.85f,0.72f,0.58f};
+ // hips + chest (tapered, leaning forward)
+ DrawBox({p.x,base-0.32f*sc,p.z},{0.95f*sc,0.62f*sc,0.72f*sc},col,yaw,tilt);
+ DrawBox({p.x+s*0.14f*sc,base+0.22f*sc,p.z+c*0.14f*sc},{1.18f*sc,0.72f*sc,0.82f*sc},col,yaw,tilt);
+ DrawBox({p.x+s*0.34f*sc,base+0.18f*sc,p.z+c*0.34f*sc},{0.78f*sc,0.58f*sc,0.22f*sc},dark,yaw,tilt);
+ // head + muzzle + brow + eyes + ears
+ float hx=p.x+s*0.3f*sc,hz=p.z+c*0.3f*sc,hy=base+0.92f*sc;
+ DrawBox({hx,hy,hz},{0.66f*sc,0.6f*sc,0.62f*sc},col,yaw,tilt);
+ DrawBox({hx+s*0.34f*sc,hy-0.14f*sc,hz+c*0.34f*sc},{0.44f*sc,0.3f*sc,0.24f*sc},face,yaw,tilt);
+ DrawBox({hx+s*0.32f*sc,hy+0.16f*sc,hz+c*0.32f*sc},{0.52f*sc,0.16f*sc,0.18f*sc},dark,yaw,tilt);
+ for(int e=-1;e<=1;e+=2){
+  DrawBox({hx+s*0.36f*sc+c*e*0.16f*sc,hy+0.05f*sc,hz+c*0.36f*sc-s*e*0.16f*sc},{0.11f*sc,0.11f*sc,0.08f*sc},{0.02f,0.02f,0.02f},yaw,tilt);
+  DrawBox({hx+c*e*0.4f*sc,hy+0.08f*sc,hz-s*e*0.4f*sc},{0.16f*sc,0.24f*sc,0.24f*sc},dark,yaw,tilt);
+ }
+ // long arms with hands, swinging opposite
+ for(int e=-1;e<=1;e+=2){
+  float a=sw*e;
+  float ax=p.x+c*e*0.78f*sc+s*a*0.35f*sc,az=p.z-s*e*0.78f*sc+c*a*0.35f*sc;
+  DrawBox({ax,base+0.05f*sc,az},{0.34f*sc,1.05f*sc,0.34f*sc},dark,yaw,a);
+  DrawBox({ax+s*a*0.4f*sc,base-0.58f*sc,az+c*a*0.4f*sc},{0.4f*sc,0.3f*sc,0.42f*sc},face,yaw,a);
+ }
+ if(!sitting&&!lying)for(int e=-1;e<=1;e+=2){
+  float a=-sw*e;
+  float lx2=p.x+c*e*0.34f*sc+s*a*0.3f*sc,lz2=p.z-s*e*0.34f*sc+c*a*0.3f*sc;
+  DrawBox({lx2,p.y+0.42f*sc+bob,lz2},{0.42f*sc,0.84f*sc,0.42f*sc},dark,yaw,a);
+  DrawBox({lx2+s*0.16f*sc,p.y+0.08f*sc,lz2+c*0.16f*sc},{0.4f*sc,0.16f*sc,0.62f*sc},face,yaw,a);
  }
 }
 static const char* BMP0[]={".....................................................#####....#####....#####..................................",".....###########.....................................#####....#####....#####..................................","....##############...................................#####....#####....#####..................................","..################...................................#####....#####....#####..................................","..#######....#####............................................#####....#####..................................",".######.........##........######.........####...###...####....#####....#####.....#########..........########..",".#####..................##########......#####.#####..#####....#####....#####....############......###########.","######.................#############....###########..#####....#####....#####....#############....############.","#####.................##############....###########..#####....#####....#####....###.....#####....#####....###.","#####......#######....#####....######...#######......#####....#####....#####.............####....####.........","#####.....########....#####.....#####...######.......#####....#####....#####............######...#####........","#####.....########...#####......#####...#####........#####....#####....#####.....#############...##########...","#####......#######...#####......#####...#####........#####....#####....#####....##############....###########.","######........####...#####......#####...#####........#####....#####....#####...######....#####.....###########",".#####.......#####....#####.....#####...#####........#####....#####....#####...#####.....#####..........######",".#######.....#####....#####.....#####...#####........#####....#####....#####...#####....######...........#####","..################....######..######....#####........#####....#####....#####...#####...#######...##......#####","...###############.....#############....#####........#####....#####....#####...###############...#############","....##############......###########.....#####........#####....#####....#####....########.#####...############.","......#########...........#######........####........#####....#####....#####.....######..####.....#########..."};
@@ -238,6 +263,14 @@ static const Lab L30={LB30,150,47,1.67f};
 static const char* LB31[]={"...............................................................................................................######.................................","..............................................................................................................#######.................................",".............................................................................................................########.................................",".............................................................................................................###......................................",".............................................................................................................###......................................",".............................................................................................................###......................................","..............................................................................................................###...##................................","..........##.....##...........................................................................................########.........#######.........#######","........#####...#####...............................................##......................................##########.........#######.........#######","........######..#####.............................................#####.....................................####...............#######.........#######","........######.#######............................................######.......................................................#######.........#######","........######.######.............................................######.......................................................#######.........#######","........#####...#####.............................................######.......................................................#######.........#######",".........###.....###..............................................#####.......................................#######..........#######.........#######","...................................................................###........................................########.........#######.........#######","...............................................................................................................#######.........#######.........#######","...............#######.........................................................................................#######.........#######.........#######","...............#######.........................................................................................#######.........#######.........#######","...........###########............#######............######..........#####.....................#######..........#######........#######.........#######",".......###############............#######...........#######.......############.................#######..........#######........#######.........#######",".....#################............#######...........#######.....###############................#######..........#######........#######.........#######","....##################............#######...........#######....#################...............#######..........#######........#######.........#######","...###################............#######...........#######...###################..............#######...........#######.......#######.........#######","..####################............#######...........#######..#####################.............#######...........#######.......#######.........#######","..########.....#######............#######...........#######.######.......#########.............#######...........#######.......#######.........#######",".########......#######............#######...........############...........#######.............#######...........#######.......#######.........#######",".#######.......#######............#######...........###########............#######.............#######............#######......#######.........#######",".#######.......#######............#######...........##########..............#######............#######............#######......#######.........#######","########.......#######............#######...........#########...............#######............#######............#######......#######.........#######","#######........#######............#######...........#########...............#######............#######............#######......#######.........#######","#######........#######............#######...........########................#######............#######.............######......#######.........#######","########.......#######............#######...........#######.................#######............#######.............#######.....#######.........#######",".#######.......#######............#######...........#######.................#######............#######.............#######.....#######.........#######",".########......#######............#######...........#######.................#######............#######.............#######....########.........#######",".#########.....#######............#######...........#######.................#######............#######..............######...########..........#######","..#################################################################################............#######......#########################..........#######","...################################################################################............#######......#########################..........#######","....###############################################################################............#######......########################...........#######",".....##############################################################################............#######......#######################............#######",".......############################################################################............#######......#####################..............#######","...........#######################################################################.............#######......###################................#######","...............................................................................................#######................................................","...............................................................................................#######................................................","...............................................................................................#######................................................","..............................................................................................########................................................","......................................................................................###....########.................................................","...............................####...#####...........................................###############.................................................","..............................######..######.........................................################.................................................","..............................######..######........................................################..................................................","..............................######..######.........................................##############...................................................","..............................######..#####............................................##########.....................................................","...............................####....####................................................###........................................................"};
 static const Lab L31={LB31,150,52,1.67f};
 
+static void DrawStreak(Game* g,float x,float y,float w){
+ if(!g->prog||aVertex<0)return;float identM[16];ident(identM);
+ glDisable(GL_DEPTH_TEST);glUseProgram(g->prog);glUniform1f(uOpacity,1.0f);
+ glUniformMatrix4fv(uMV,1,GL_FALSE,identM);glUniformMatrix4fv(uProj,1,GL_FALSE,identM);glUniformMatrix4fv(uTexSpace,1,GL_FALSE,identM);
+ glActiveTexture(GL_TEXTURE0);glUniform1i(uSampler,0);glBindTexture(GL_TEXTURE_2D,colorTex({1,1,1}));
+ float v[24]={x,y,0,0, x+w,y,0,0, x+w,y+0.008f,0,0, x,y,0,0, x+w,y+0.008f,0,0, x,y+0.008f,0,0};
+ glVertexAttribPointer(aVertex,4,GL_FLOAT,GL_FALSE,16,v);glEnableVertexAttribArray(aVertex);glDrawArrays(GL_TRIANGLES,0,6);glDisableVertexAttribArray(aVertex);
+}
 static void DrawBmp(Game* g,const char** rows,int w,int h,float cx,float cy,float scale,Vec3 col){
  float px=scale/w;
  for(int y=0;y<h;y++){int x=0;while(x<w){if(rows[y][x]!='#'){x++;continue;}int x0=x;while(x<w&&rows[y][x]=='#')x++;
@@ -250,15 +283,28 @@ void Game::Render(){
  if(screen==1&&frames>120){screen=2;frames=0;}
  if(screen==0){glClearColor(0.02f,0.02f,0.05f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);DrawGorilla({0,1.6f,0},0.9f,{0.05f,0.25f,0.95f},false);DrawBmp(this,BMP0,BMP0W,BMP0H,0,0.2f,4.5f,{1,1,1});DrawBmp(this,BMP1,BMP1W,BMP1H,0,-0.9f,5.5f,{0.6f,0.75f,1});DrawBmp(this,BMP2,BMP2W,BMP2H,0,-1.9f,5.0f,{1,0.85f,0.2f});DrawBmp(this,BMP7,BMP7W,BMP7H,0,-2.85f,1.1f,{0.35f,0.4f,0.95f});return;}
  if(screen==1){glClearColor(0.1f,0.55f,1,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);DrawBox({-0.5f,0,0},{7,5,0.2f},{0.85f,0.8f,0.7f});DrawGorilla({0.2f,-2.5f,1.1f},1.1f,{0.05f,0.25f,0.95f},false);return;}
- if(screen==2){glClearColor(0.01f,0.02f,0.05f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ if(screen==2){glDisable(GL_DEPTH_TEST);glClearColor(0.01f,0.02f,0.05f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
   DrawBg(this);
   const Lab* title=&L0;const Lab* items[8];int count=8;
   if(page==0){const Lab* a[8]={&L1,&L2,&L3,&L4,&L5,&L6,&L7,&L8};for(int i=0;i<8;i++)items[i]=a[i];}
   else if(page==1){title=parentMode==0?&L1:&L4;const Lab* a[3]={&L9,&L10,&L11};count=3;for(int i=0;i<3;i++)items[i]=a[i];}
   else if(page==2){title=(parentMode==0||parentMode==3)?(subMode==0?&L9:&L10):(parentMode==1?&L2:(parentMode==2?&L3:&L5));const Lab* a[2]={&L12,&L11};count=2;for(int i=0;i<2;i++)items[i]=a[i];}
-  else if(page==3){title=&L8;const Lab* a[5]={&L13,&L14,&L15,&L16,&L11};count=5;for(int i=0;i<5;i++)items[i]=a[i];}
+  else if(page==6){mapSel=menuSel;pos={0,0,10};yaw=0;pitch=0.18f;vy=0;grounded=true;sitting=false;lying=false;screen=3;}
+   else if(page==3){title=&L8;const Lab* a[5]={&L13,&L14,&L15,&L16,&L11};count=5;for(int i=0;i<5;i++)items[i]=a[i];}
   else if(page==4){title=&L6;const Lab* a[5]={&L24,&L25,&L26,&L27,&L11};count=5;for(int i=0;i<5;i++)items[i]=a[i];}
   else{title=&L7;const Lab* a[5]={&L28,&L29,&L30,&L31,&L11};count=5;for(int i=0;i<5;i++)items[i]=a[i];}
+  if(page==6){DrawBmp(this,L0.r,L0.w,L0.h,0,3.55f,L0.s,{1,0.84f,0.31f});
+   Vec3 sky[3]={{0.35f,0.7f,1},{0.95f,0.75f,0.45f},{0.75f,0.85f,1}};
+   Vec3 gnd[3]={{0.15f,0.75f,0.2f},{0.9f,0.75f,0.4f},{0.92f,0.95f,1}};
+   Vec3 bld[3]={{0.85f,0.8f,0.7f},{0.8f,0.6f,0.35f},{0.6f,0.75f,0.9f}};
+   for(int i=0;i<3;i++){float x=(1-i)*5.6f;bool sel=i==menuSel;
+    if(sel)DrawBox({x,0,0},{5.3f,4.3f,0.1f},{1,0.75f,0.08f});
+    DrawBox({x,0.9f,0.1f},{4.8f,2.2f,0.1f},sky[i]);
+    DrawBox({x,-1.1f,0.1f},{4.8f,1.8f,0.1f},gnd[i]);
+    DrawBox({x-1.1f,-0.2f,0.2f},{1.6f,2.2f,0.1f},bld[i]);
+    DrawBox({x+1.2f,-0.5f,0.2f},{1.3f,1.6f,0.1f},bld[i]);
+    DrawBox({x+0.2f,-1.3f,0.2f},{0.7f,0.9f,0.1f},{0.05f,0.25f,0.95f});}
+   return;}
   DrawBmp(this,title->r,title->w,title->h,6.6f,3.55f,title->s,{1,0.84f,0.31f});
   float step=count>5?0.78f:0.95f;float y0=(count-1)*step/2-0.35f;
   for(int i=0;i<count;i++){float y=y0-i*step;bool sel=i==menuSel;
@@ -267,9 +313,9 @@ void Game::Render(){
    if(page==3&&i<4){const Lab* v=i==0?(setVal[0]?&L18:&L17):i==1?(setVal[1]?&L20:&L19):i==2?(setVal[2]?&L22:&L21):(setVal[3]?&L23:&L21);
     DrawBmp(this,v->r,v->w,v->h,4.6f,y,v->s*0.6f,sel?Vec3{0.1f,0.08f,0.02f}:Vec3{1,0.84f,0.31f});}}
   return;}
- glClearColor(0.35f,0.7f,1,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- DrawBox({0,-0.25f,0},{44,0.5f,44},{0.15f,0.75f,0.2f});
- DrawBox({0,3.5f,-4},{12,7,8},{0.85f,0.8f,0.7f});
+ glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glClearColor(mapSel==1?0.95f:(mapSel==2?0.75f:0.35f),mapSel==1?0.75f:(mapSel==2?0.85f:0.7f),mapSel==1?0.45f:1,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ DrawBox({0,-0.25f,0},{44,0.5f,44},mapSel==1?Vec3{0.9f,0.75f,0.4f}:(mapSel==2?Vec3{0.92f,0.95f,1}:Vec3{0.15f,0.75f,0.2f}));
+ DrawBox({0,3.5f,-4},{12,7,8},mapSel==1?Vec3{0.8f,0.6f,0.35f}:(mapSel==2?Vec3{0.6f,0.75f,0.9f}:Vec3{0.85f,0.8f,0.7f}));
  DrawBox({-13,5,-8},{10,10,8},{0.75f,0.72f,0.68f});
  DrawBox({13,4,-9},{9,8,8},{0.8f,0.75f,0.65f});
  DrawBox({-11,3,8},{7,6,7},{0.76f,0.7f,0.6f});
@@ -278,4 +324,5 @@ void Game::Render(){
  for(int i=0;i<5;i++){DrawBox({tx[i],1.5f,tz[i]},{0.5f,3,0.5f},{0.4f,0.25f,0.1f});DrawBox({tx[i],3.8f,tz[i]},{2.4f,2.4f,2.4f},{0.05f,0.55f,0.15f});}
  bool moving=(walk>0);
  DrawGorilla(pos,1.0f,{0.05f,0.25f,0.95f},moving);
+ if(runBlend>0.25f){for(int i=0;i<14;i++){float ph=fmodf(t*(1.2f+runBlend)+i*0.37f,1.0f);float y=-0.85f+ (i%7)*0.28f;float side=i<7?-1:1;float x=side*(0.55f+ph*0.45f);DrawStreak(this,side<0?x-0.18f*runBlend:x,y,0.18f*runBlend);}}
 }
