@@ -92,6 +92,8 @@ namespace nik {
         std::cout << "PrecompiledShaders module_start() = " << mstart_ret << std::endl;
 
         std::cout << "Modules loaded OK." << std::endl;
+		sceKernelLoadStartModule((prefix + "libSceUserService.sprx").c_str(), 0, nullptr, 0, &mstart_ret, nullptr);
+sceKernelLoadStartModule((prefix + "libScePad.sprx").c_str(), 0, nullptr, 0, &mstart_ret, nullptr);
 
         return true;
 
