@@ -678,6 +678,10 @@ if (!g_gameReady) {
 }
 OrbisPadData pad{};
 if (g_pad >= 0) scePadReadState(g_pad, &pad);
+		if (pad.buttons & ORBIS_PAD_BUTTON_UP) pad.leftStick.y = 0;
+if (pad.buttons & ORBIS_PAD_BUTTON_DOWN) pad.leftStick.y = 255;
+if (pad.buttons & ORBIS_PAD_BUTTON_LEFT) pad.leftStick.x = 0;
+if (pad.buttons & ORBIS_PAD_BUTTON_RIGHT) pad.leftStick.x = 255;
 auto ax = [](int v){ float f=(v-128)/127.0f; return (f>-0.15f&&f<0.15f)?0.0f:f; };
 g_game.Update(1.0f/60.0f,
     ax(pad.leftStick.x), ax(pad.leftStick.y),
